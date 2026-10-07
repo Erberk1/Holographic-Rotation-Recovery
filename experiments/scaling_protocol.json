@@ -1,0 +1,37 @@
+{
+  "title": "Bandwidth and accuracy of the current two-circle HSA implementation",
+  "protocol_version": 1,
+  "settings_fixed_before_this_study": true,
+  "study_context": "Settings fixed before this computational study; not an independently registered protocol.",
+  "seed": 271103,
+  "bandlimits": [
+    8,
+    12,
+    16,
+    24,
+    32,
+    48
+  ],
+  "reference_groups": 4,
+  "poses_per_reference": 6,
+  "sample_count": 8000,
+  "methods": [
+    "hsa",
+    "moment",
+    "grid"
+  ],
+  "exact_coefficient_control": {
+    "density": "f(n)=[1+n^T A n]/(4*pi)+higher real spherical harmonics, A=diag(-0.5,-0.2,0.7).",
+    "second_moment": "I/3+2*A/15, eigenvalues 0.2666667,0.3066667,0.4266667.",
+    "higher_orders": "Independent real-field harmonic bands ell=3..48; unit random bands weighted by 1/(2*ell+1), then jointly scaled so their addition-theorem envelope is at most 0.2/(4*pi). Degree one is zero. Every truncation is a normalized positive density with lower bound 0.3/(4*pi).",
+    "bandwidth_pairing": "One degree-48 template per reference group, truncated to each tested L. Moments and observed coefficients rotate exactly. This isolates the estimator from discretization and sampling errors.",
+    "timing_boundary": "Reference and query coefficients are inputs. Their synthetic generation and imposed rotation are not algorithm preprocessing; reference/query preparation times are zero."
+  },
+  "bunny_measurement": "Independent triangle-area-weighted normal samples from the supplied Stanford bunny. Same reference samples, observation samples and Haar poses at every L. No shared point correspondences.",
+  "pose_metric": "SO(3) geodesic error against the specified Haar rotation, no symmetry quotient; every failure retained.",
+  "grid": "Seminaive correlation with 2L+1 nodes per Euler angle, including both polar endpoints; not the fastest available SO(3) implementation.",
+  "objective_and_refinement": "Identical unweighted harmonic squared error and existing 30-step maximum monotone local refinement for all three estimators. Raw and refined outputs recorded separately.",
+  "timing": "One BLAS thread, randomized method order for every case. Solver, local refinement, reference transform, query transform, fresh per-L shared basis setup, grid-specific table setup, and table memory recorded separately. Imports, sampling, disk I/O and the example warmup excluded. Current HSA recomputes its reference gauge inside the timed solve.",
+  "uncertainty": "Report all 24 paired outcomes per condition, medians and 90th percentiles; no population confidence claim from four reference groups.",
+  "commitment": "No bandlimit, sample-count or solver-parameter changes after observing this study. No new solver tuning. Poor accuracy remains beside any measured speedup."
+}

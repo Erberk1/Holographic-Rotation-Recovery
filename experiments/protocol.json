@@ -1,0 +1,38 @@
+{
+  "title": "Rotation recovery from independent directional measurements",
+  "protocol_version": 1,
+  "frozen_before_results": true,
+  "seed": 20261003,
+  "bandlimit": 12,
+  "sample_counts": [2000, 8000],
+  "transverse_strengths": [0.0, 0.1, 0.25],
+  "reference_groups": 5,
+  "poses_per_reference": 8,
+  "density": {
+    "formula": "4*pi*f = 1 + a*P2(z) + b*(x*x-y*y) + c3*Re((x+i*y)^3) + c4*Re(exp(i*phase)*(x+i*y)^4)",
+    "a": 0.6,
+    "c3": 0.2,
+    "c4": 0.1,
+    "phase": 0.4487989505128276,
+    "positive_lower_bound": "1-a/2-b-c3-c4 >= 0.15",
+    "principal_eigenvalue_gap": "a/5-2*b/15",
+    "transverse_eigenvalue_gap": "4*b/15"
+  },
+  "sampling": "Rejection sampling against the uniform sphere, with distinct reference and observation seeds. Every observation is rotated by a fresh Haar SO(3) pose.",
+  "methods": ["hsa", "moment", "grid"],
+  "method_order": "Random permutation separately for each case, independently of data and truth",
+  "objective": "Same unweighted coefficient squared error over degrees 1 through L",
+  "refinement": "Same analytic SO(3) Gauss-Newton routine, at most 30 iterations, applied to every initializer",
+  "primary_success_degrees": 5.0,
+  "angle_metric": "SO(3) geodesic angle to the generating pose. No symmetry quotient or selected trials.",
+  "uncertainty": "95% percentile bootstrap over the five reference groups; 10000 resamples. Wilson intervals are also saved as descriptive pooled-binomial intervals, not as independence-adjusted uncertainty.",
+  "timing": "One BLAS thread. Shared reference and query preparation measured separately. Raw solve and common refinement measured separately. Warm-query total includes query preparation. Complete pair total adds reference preparation and the method-specific one-time setup. No source edits during the timed run.",
+  "cross_shape": {
+    "target": "Stanford bunny surface normals, if official public data are accessible",
+    "sample_count": 8000,
+    "reference_groups": 5,
+    "poses_per_reference": 8,
+    "sampling": "Triangle-area weighted independent surface normal draws from the same mesh; no correspondence shared between reference and observation"
+  },
+  "claim_boundary": "This is a controlled test of axis ambiguity, not a benchmark of state-of-the-art point-cloud registration or molecular docking. The settings are fixed before observing results."
+}

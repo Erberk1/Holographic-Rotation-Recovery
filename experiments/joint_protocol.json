@@ -1,0 +1,207 @@
+{
+  "name": "Joint transverse-degeneracy and computation benchmark",
+  "version": 1,
+  "frozen_utc": "2026-10-07T10:06:11.381289+00:00",
+  "seed": 2026100719,
+  "pairs_per_condition": 24,
+  "success_threshold_degrees": 5.0,
+  "methods": [
+    "hsa",
+    "moment",
+    "soft",
+    "polar",
+    "spmc",
+    "frs",
+    "spmc_frs"
+  ],
+  "density": {
+    "orders": [
+      3,
+      4,
+      11,
+      23,
+      47
+    ],
+    "amplitudes": [
+      0.16,
+      0.1,
+      0.08,
+      0.08,
+      0.08
+    ],
+    "phases": [
+      "0",
+      "pi/7",
+      "pi/5",
+      "pi/11",
+      "pi/13"
+    ],
+    "formula": "4*pi*f = 1 + a*P2(z) + b*(x*x-y*y) + sum_m c_m*Re(exp(i*phase_m)*(x+i*y)**m)",
+    "noise": "Independent Gaussian tangent perturbations mapped by the spherical exponential, stated RMS angle in degrees."
+  },
+  "conditions": [
+    {
+      "id": "degenerate",
+      "kind": "density",
+      "leading_strength": 0.6,
+      "transverse_strength": 0.0,
+      "sample_count": 64000,
+      "noise_degrees": 2.0,
+      "bandlimits": [
+        12,
+        24,
+        48
+      ]
+    },
+    {
+      "id": "near_degenerate",
+      "kind": "density",
+      "leading_strength": 0.6,
+      "transverse_strength": 0.05,
+      "sample_count": 64000,
+      "noise_degrees": 2.0,
+      "bandlimits": [
+        24
+      ]
+    },
+    {
+      "id": "separated",
+      "kind": "density",
+      "leading_strength": 0.6,
+      "transverse_strength": 0.15,
+      "sample_count": 64000,
+      "noise_degrees": 2.0,
+      "bandlimits": [
+        12,
+        24,
+        48
+      ]
+    },
+    {
+      "id": "fewer_samples",
+      "kind": "density",
+      "leading_strength": 0.6,
+      "transverse_strength": 0.0,
+      "sample_count": 16000,
+      "noise_degrees": 2.0,
+      "bandlimits": [
+        24
+      ]
+    },
+    {
+      "id": "zero_normal_noise",
+      "kind": "density",
+      "leading_strength": 0.6,
+      "transverse_strength": 0.0,
+      "sample_count": 64000,
+      "noise_degrees": 0.0,
+      "bandlimits": [
+        24
+      ]
+    },
+    {
+      "id": "more_normal_noise",
+      "kind": "density",
+      "leading_strength": 0.6,
+      "transverse_strength": 0.0,
+      "sample_count": 64000,
+      "noise_degrees": 5.0,
+      "bandlimits": [
+        24
+      ]
+    },
+    {
+      "id": "weak_leading_axis",
+      "kind": "density",
+      "leading_strength": 0.06,
+      "transverse_strength": 0.0,
+      "sample_count": 64000,
+      "noise_degrees": 2.0,
+      "bandlimits": [
+        24
+      ]
+    },
+    {
+      "id": "lobed",
+      "kind": "surface",
+      "shape": "lobed",
+      "sample_count": 8000,
+      "point_noise_fraction": 0.002,
+      "normal_neighbours": 32,
+      "bandlimits": [
+        24
+      ]
+    },
+    {
+      "id": "skewed",
+      "kind": "surface",
+      "shape": "skewed",
+      "sample_count": 8000,
+      "point_noise_fraction": 0.002,
+      "normal_neighbours": 32,
+      "bandlimits": [
+        24
+      ]
+    },
+    {
+      "id": "waisted",
+      "kind": "surface",
+      "shape": "waisted",
+      "sample_count": 8000,
+      "point_noise_fraction": 0.002,
+      "normal_neighbours": 32,
+      "bandlimits": [
+        24
+      ]
+    }
+  ],
+  "sampling": "Every pair has independent reference and observation samples and noise; every pair has a fresh Haar-uniform SO(3) rotation. The same measured pair is reused across its prespecified bandwidths only.",
+  "axis": "Both principal axes estimated from the noisy measurements. Population moments are used only to document the input family.",
+  "polar_control": {
+    "polar_bins": "2*L+2",
+    "azimuth_bins": "8*L+4",
+    "fourier_cutoff": "abs(m)<=L",
+    "both_axis_signs": true,
+    "polar_coordinate": "equal-area z cells",
+    "interpolation": "bilinear"
+  },
+  "soft": {
+    "implementation": "PySOFFT SOFT-family transform; pinned upstream source and convention checks required",
+    "oversample": 1,
+    "grid": "2*(L+1) nodes per Euler angle with SOFT midpoint beta sampling",
+    "qualification": "Grid maximum is a numerical search, not a global continuous certificate."
+  },
+  "native_spherical_registration": {
+    "implementation": "Unmodified author SPMC/FRS code at recorded commit",
+    "native_parameters": "Published default 180 polar by 360 azimuth cells, FFT enabled, maximum 50 iterations; wrapper preserves native outputs",
+    "scope": "Applied to directional sample clouds; zero population first moment challenges the native centroid axis. No principal axis is supplied to these native methods."
+  },
+  "refinement": {
+    "implementation": "Shared existing spectral Gauss-Newton refinement",
+    "max_iterations": 30,
+    "native_outputs_retained": true
+  },
+  "timing": {
+    "blas_threads": 1,
+    "order": "Randomized per pair and bandwidth",
+    "pair": "Both measured inputs, normal estimation where needed, required transforms, solver and optional common refinement; sampling, input/output and one-time setup excluded and reported separately",
+    "query": "Observation preparation plus solver and refinement; current HSA/controls recompute some reference work inside solver",
+    "setup": "Transform/rotation/SOFT planning and native import/JIT recorded separately",
+    "normal_preprocessing": "Point-cloud PCA normal estimation included for surface conditions",
+    "host": "One numerical thread; no guarantee of an otherwise idle host."
+  },
+  "analysis": {
+    "success": "Fraction with angular error strictly below 5 degrees; failures counted in denominator",
+    "intervals": "Wilson 95% for success; percentile bootstrap of independent pairs for medians and p90; paired bootstrap for method differences and runtime ratios within each condition and bandwidth",
+    "bootstrap_replicates": 2000,
+    "bootstrap_seed": 7102026,
+    "aggregation": "Do not treat reused bandwidth evaluations as independent new pairs",
+    "interpretation": "Exploratory validation, no acceptance guarantee and no tuning of settings using held-out rotations."
+  },
+  "decision": "Look for comparable reliability and accuracy to optimized SO(3) at lower total cost in the transverse-degenerate case, plus reproducible improvement over the same-axis polar-bin control. Retain and report all contrary results.",
+  "pre_run_amendment": {
+    "utc": "2026-10-07T10:08:40.279484+00:00",
+    "change": "Include native combined SPMC+FRS pipeline in addition to its standalone components.",
+    "reason": "Compare the strongest published pipeline as well as isolate its components. No held-out rotations or recovery outcomes have been generated."
+  }
+}
