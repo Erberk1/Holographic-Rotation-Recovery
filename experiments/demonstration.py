@@ -23,6 +23,7 @@ from scipy.spatial.transform import Rotation
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from experiments.paper_figures import alignment_figure
 from experiments.plotting import style
 from experiments.sampling import angular_density, mesh_distribution, read_triangle_mesh, sample_mesh
 from experiments.vector_export import save_pgf
@@ -208,19 +209,6 @@ def surface_samples(vertices, triangles, count, seed):
     return points, normals, faces, weights
 
 
-def bunny_panel(axis, reference, observation, title, limit):
-    if reference is not None:
-        axis.scatter(*reference.T, s=1.7, c=BLUE, alpha=0.70, linewidths=0, depthshade=False)
-    if observation is not None:
-        axis.scatter(*observation.T, s=1.7, c=RED, alpha=0.70, linewidths=0, depthshade=False)
-    axis.set(xlim=(-limit, limit), ylim=(-limit, limit), zlim=(-limit, limit))
-    axis.set_box_aspect((1, 1, 1))
-    axis.view_init(elev=12, azim=-68, vertical_axis="y")
-    axis.dist = 6.9
-    axis.set_axis_off()
-    axis.set_title(title, fontsize=9, pad=-12)
-
-
 def bunny(directory, results, results_root, data_directory):
     csv_path = results_root / "main" / "trials.csv"
     rows = first_bunny_trial(csv_path)
@@ -259,20 +247,7 @@ def bunny(directory, results, results_root, data_directory):
                         reference_barycentric_weights=ref_weights, observation_barycentric_weights=obs_weights,
                         display_indices=display, true_rotation=truth, raw_rotation=raw.rotation,
                         estimated_rotation=refined.rotation, archived_rotation=archived)
-    figure = plt.figure(figsize=(7.15, 2.7))
-    grid = figure.add_gridspec(1, 3, left=0.01, right=0.99, top=0.96, bottom=0.16, wspace=0.025)
-    limit = np.linalg.norm(vertices, axis=1).max() * 1.03
-    bunny_panel(figure.add_subplot(grid[0], projection="3d"), ref_points[display], None,
-                "(a) Reference sample", limit)
-    bunny_panel(figure.add_subplot(grid[1], projection="3d"), ref_points[display], observed_points[display],
-                "(b) Independent rotated sample", limit)
-    bunny_panel(figure.add_subplot(grid[2], projection="3d"), ref_points[display], aligned_points[display],
-                "(c) After HSA and refinement", limit)
-    figure.text(0.175, 0.12, r"$N=8000$ normals per observation", ha="center", fontsize=8)
-    figure.text(0.505, 0.12, f"Initial rotation: {before:.1f}" + r"$^{\circ}$", ha="center", fontsize=8)
-    figure.text(0.835, 0.12, f"Orientation error: {after:.2f}" + r"$^{\circ}$", ha="center", fontsize=8)
-    figure.text(0.5, 0.015, "Reference (blue) and observation (red); 1,000 displayed points per sample", ha="center", fontsize=8)
-    save_figure(figure, directory, "alignment_demo")
+    alignment_figure(results / "alignment_demo_data.npz", directory)
     return {"selection_rule": "First archived bunny case, ordered by reference group and pose index; selected before inspecting its error.",
             "reference_group": int(selected["reference_group"]), "pose_index": int(selected["pose_index"]),
             "reference_seed": ref_seed, "observation_seed": obs_seed, "pose_seed": int(selected["pose_seed"]),

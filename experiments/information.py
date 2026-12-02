@@ -7,19 +7,22 @@ import csv
 import hashlib
 import json
 import platform
+import sys
 from pathlib import Path
 
 import matplotlib
 
 matplotlib.use("Agg")
 
-import matplotlib.pyplot as plt
 import numpy as np
 import scipy
 from scipy.integrate import quad
 from scipy.spatial.transform import Rotation
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from experiments.paper_figures import plot_information
 
 
 def mean_information(bandlimit):
@@ -141,59 +144,6 @@ def check_rows(rows):
         "maximum_integral_tail_bound": max(row["integral_tail_bound"] for row in rows),
         "all_finite_band_bounds_satisfied": True,
     }
-
-
-def plot_information(rows, destination, formats=("pdf", "png")):
-    plt.rcParams.update({
-        "font.family": "serif",
-        "font.size": 8,
-        "axes.labelsize": 8,
-        "axes.titlesize": 9,
-        "legend.fontsize": 7,
-        "pdf.fonttype": 42,
-        "ps.fonttype": 42,
-        "axes.spines.top": False,
-        "axes.spines.right": False,
-        "axes.linewidth": 0.6,
-        "lines.linewidth": 1.3,
-    })
-    values = {key: np.array([row[key] for row in rows]) for key in rows[0]}
-    bandlimit = values["L"]
-    figure, axes = plt.subplots(1, 2, figsize=(7.1, 2.55), constrained_layout=True)
-    exact_color, ratio_color = "#17678d", "#bb5b22"
-    axes[0].plot(bandlimit, values["D_nats"], color=exact_color, label="Exact expectation $D_L$")
-    axes[0].plot(bandlimit, values["half_log_mean_ratio"], color=ratio_color, linestyle="--", label="Log of mean ratio $r_L$")
-    axes[0].plot(bandlimit, values["half_log_L_over_4"], color="0.45", linestyle=":", label=r"Leading term $\frac{1}{2}\log(L/4)$")
-    axes[0].set_title("(a) Loss under fixed compression")
-    axes[0].set_ylabel("Information loss (nats)")
-    axes[0].legend(frameon=False, loc="upper left")
-    difference = bandlimit * (values["D_nats"] - values["half_log_mean_ratio"])
-    lower = bandlimit * (values["rigorous_lower_bound"] - values["half_log_mean_ratio"])
-    upper = bandlimit * (values["rigorous_upper_bound"] - values["half_log_mean_ratio"])
-    axes[1].fill_between(bandlimit, lower, upper, color=exact_color, alpha=0.12, linewidth=0, label="Proved bounds")
-    axes[1].plot(bandlimit, lower, color=exact_color, alpha=0.5, linewidth=0.75)
-    axes[1].plot(bandlimit, upper, color=exact_color, alpha=0.5, linewidth=0.75)
-    axes[1].plot(bandlimit, difference, color=exact_color, label="Exact difference")
-    axes[1].axhline(0, color="0.65", linewidth=0.6)
-    axes[1].set_title("(b) Finite-resolution remainder")
-    axes[1].set_ylabel(r"$L(D_L-r_L)$ (nats)")
-    axes[1].legend(frameon=False, loc="lower right")
-    ticks = [value for value in [1, 4, 16, 64, 256, 1024] if value <= bandlimit[-1]]
-    for axis in axes:
-        axis.set_xscale("log", base=2)
-        axis.set_xticks(ticks)
-        axis.set_xticklabels([str(value) for value in ticks])
-        axis.set_xlim(1, bandlimit[-1])
-        axis.set_xlabel("Band limit $L$")
-        axis.grid(axis="y", alpha=0.18)
-    for extension in formats:
-        path = destination / f"information.{extension}"
-        if extension == "pgf":
-            from experiments.vector_export import save_pgf
-            save_pgf(figure, path)
-        else:
-            figure.savefig(path, dpi=250)
-    plt.close(figure)
 
 
 def main():

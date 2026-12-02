@@ -50,6 +50,7 @@ def render_results(output):
     run("experiments/scaling.py", "report", "--output", results / "scaling", "--figures", figures)
     run("experiments/demonstration.py", "--results-root", results, "--figures", figures, "--data", ROOT / "data")
     run("experiments/export_existing_vectors.py", "--results", results, "--figures", figures)
+    run("experiments/quadrupole_axis.py", "--output", figures / "quadrupole_axis.pdf")
 
 
 def run_experiments(output, mesh):
@@ -66,7 +67,7 @@ def run_experiments(output, mesh):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Reproduce the numerical experiments in Holographic Rotation Recovery.",
+        description="Reproduce the numerical experiments in Estimating 3-D Rotation with Two Circular Correlations.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="Python 3.10: requirements.txt. Joint comparisons: Python 3.12 and requirements-joint.txt. "
                "Run prepare_inputs.py first; add --comparators for the joint study. "

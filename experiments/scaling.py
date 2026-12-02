@@ -32,8 +32,6 @@ from hsa.harmonics import _theta_basis, _y_basis, generators
 
 METHODS = ("hsa", "moment", "grid")
 BANDLIMITS = (8, 12, 16, 24, 32, 48)
-COLORS = {"hsa": "#17678d", "moment": "#bb5b22", "grid": "#626765"}
-LABELS = {"hsa": "Two-circle HSA", "moment": "Moment frame", "grid": "SO(3) grid"}
 
 
 def digest(path):
@@ -312,59 +310,13 @@ def check(output):
     return report
 
 
-
-
 def report(output, figures=None):
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-    from matplotlib.lines import Line2D
-    from experiments.vector_export import save_pgf
+    from experiments.paper_figures import scaling_figure
 
     rows = summarize(output)
-    plt.rcParams.update({"font.family": "serif", "font.size": 8, "axes.titlesize": 9,
-                         "pdf.fonttype": 42, "axes.spines.top": False, "axes.spines.right": False})
-    fig, axes = plt.subplots(2, 2, figsize=(7.2, 4.8), constrained_layout=True)
-    panels = ((axes[0, 0], "exact_coefficients", "median_alignment_seconds"),
-              (axes[0, 1], "bunny", "median_alignment_seconds"),
-              (axes[1, 0], "bunny", "median_warm_query_seconds"))
-    for axis, dataset, field in panels:
-        for method in METHODS:
-            for stage, linestyle in (("raw", "--"), ("refined", "-")):
-                chosen = [r for r in rows if r["dataset"] == dataset and r["method"] == method and r["stage"] == stage]
-                axis.plot(BANDLIMITS, [1000 * r[field] for r in chosen], linestyle=linestyle,
-                          color=COLORS[method], marker="o", markersize=2.5, linewidth=1)
-        axis.set_ylabel("Median time (ms)")
-    for method in METHODS:
-        chosen = [r for r in rows if r["dataset"] == "bunny" and r["method"] == method and r["stage"] == "refined"]
-        axes[1, 1].plot(BANDLIMITS, [r["median_error_degrees"] for r in chosen],
-                       color=COLORS[method], marker="o", markersize=2.5, linewidth=1)
-        axes[1, 1].plot(BANDLIMITS, [r["p90_error_degrees"] for r in chosen],
-                       color=COLORS[method], linestyle=":", linewidth=1)
-    for axis in axes.flat:
-        axis.set_xscale("log", base=2)
-        axis.set_xticks([8, 16, 32, 48], labels=["8", "16", "32", "48"])
-        axis.set_yscale("log")
-        axis.set_xlabel("Band limit $L$")
-        axis.grid(alpha=0.18)
-    axes[1, 1].set_ylabel("Refined angle error (degrees)")
-    axes[1, 1].axhline(5, color="0.65", linewidth=0.5)
-    axes[0, 0].set_title("(a) Exact coefficients: warm alignment")
-    axes[0, 1].set_title("(b) Bunny normals: warm alignment")
-    axes[1, 0].set_title("(c) Bunny normals: query + alignment")
-    axes[1, 1].set_title("(d) Bunny normals: accuracy")
-    handles = [Line2D([0], [0], color=COLORS[name], label=LABELS[name]) for name in METHODS]
-    handles += [Line2D([0], [0], color="black", linestyle="--", label="Raw time"),
-                Line2D([0], [0], color="black", label="Refined time / median error"),
-                Line2D([0], [0], color="black", linestyle=":", label="90th error percentile")]
-    fig.legend(handles=handles, loc="lower center", bbox_to_anchor=(0.52, -0.06), ncol=3, frameon=False, fontsize=7)
     if figures is None:
         figures = ROOT / "figures" if output.resolve() == (ROOT / "results/scaling").resolve() else output / "figures"
-    figures.mkdir(parents=True, exist_ok=True)
-    fig.savefig(figures / "scaling.pdf", bbox_inches="tight")
-    fig.savefig(figures / "scaling.png", bbox_inches="tight", dpi=220)
-    save_pgf(fig, figures / "scaling.pgf")
-    plt.close(fig)
+    scaling_figure(rows, figures)
     print(json.dumps(check(output), indent=2))
 
 
