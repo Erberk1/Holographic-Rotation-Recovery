@@ -5,96 +5,103 @@ import matplotlib
 import numpy as np
 
 matplotlib.use("Agg")
-
 import matplotlib.pyplot as plt
-from matplotlib.lines import Line2D
-from matplotlib.patches import Arc, Circle, Polygon
+from matplotlib.patches import Arc, Polygon
 
 BLUE = "#17678d"
 RED = "#b64531"
-INK = "#293239"
+INK = "#30383b"
 
 
-def direction(degrees):
-    angle = np.deg2rad(degrees)
+def direction(angle):
+    angle = np.deg2rad(angle)
     return np.array([np.cos(angle), np.sin(angle)])
 
 
-def draw_prism(ax):
-    vertices = np.array([direction(angle) for angle in (60, 180, 300)])
-    height = 0.28
-    camera = direction(-72)
-    elevation = np.deg2rad(26)
-    across = np.array([-camera[1], camera[0], 0])
-    up = np.array([-np.sin(elevation) * camera[0],
-                   -np.sin(elevation) * camera[1], np.cos(elevation)])
-    view = np.array([across, up]).T
-    top = np.column_stack([vertices, np.full(3, height / 2)]) @ view
-    bottom = np.column_stack([vertices, np.full(3, -height / 2)]) @ view
+def arrow(ax, start, end, color, *, open_tip=False, dashed=False, zorder=4):
+    # Draw the stem separately so an open arrowhead keeps a continuous outline.
+    delta = end - start
+    unit = delta / np.linalg.norm(delta)
+    head = min(0.13, np.linalg.norm(delta) / 3)
+    base = end - head * unit
+    side = np.array([-unit[1], unit[0]]) * head * 0.40
+    ax.plot(*np.vstack((start, base)).T, color=color, lw=0.9,
+            linestyle=(0, (2.6, 1.6)) if dashed else "-", zorder=zorder)
+    ax.add_patch(Polygon([end, base + side, base - side], closed=True,
+                         facecolor="white" if open_tip else color, edgecolor=color,
+                         lw=0.8, joinstyle="round", zorder=zorder))
 
-    # Draw the lower normal first so the prism hides its inner part.
-    arrow = dict(arrowstyle="-|>", color=INK, lw=1.15, mutation_scale=10,
-                 shrinkA=0, shrinkB=0)
-    ax.annotate("", (0, -0.95), (0, 0), arrowprops=arrow, zorder=1)
+
+def draw_prism(ax, corners):
+    height = 0.30
+    azimuth, elevation = np.deg2rad([-68, 31])
+    camera = np.array([np.cos(azimuth), np.sin(azimuth)])
+    horizontal = np.array([-camera[1], camera[0]])
+    xy = np.column_stack((corners @ horizontal, -np.sin(elevation) * (corners @ camera)))
+    shift = np.array([0, 0.5 * height * np.cos(elevation)])
+    top, bottom = xy + shift, xy - shift
+    up = np.array([0, 1])
+
+    arrow(ax, -shift, -0.99 * up, INK, zorder=1)
     for i in range(3):
         j = (i + 1) % 3
-        normal = vertices[i] + vertices[j]
+        normal = corners[i] + corners[j]
         if normal @ camera > 0:
-            face = [bottom[i], bottom[j], top[j], top[i]]
-            colour = "#afc4cb" if normal[0] > 0 else "#cfdee2"
-            ax.add_patch(Polygon(face, facecolor=colour, edgecolor=INK, lw=0.9, zorder=2))
-    ax.add_patch(Polygon(top, facecolor="#e8f1f2", edgecolor=INK, lw=1.05, zorder=3))
-    centre = top.mean(axis=0)
-    ax.plot(*centre, "o", ms=2.6, color=INK, zorder=4)
-    ax.annotate("", (0, 1.00), centre, arrowprops=arrow, zorder=4)
-    ax.text(0.10, 0.86, r"$+\mathbf{u}$", va="center")
-    ax.text(0.10, -0.88, r"$-\mathbf{u}$", va="center")
+            shade = "#adbec4" if normal @ horizontal > 0 else "#c9d6da"
+            ax.add_patch(Polygon([bottom[i], bottom[j], top[j], top[i]], facecolor=shade,
+                                 edgecolor=INK, linewidth=0.76, zorder=2))
+    ax.add_patch(Polygon(top, facecolor="#e9f0f0", edgecolor=INK, linewidth=0.8, zorder=3))
+    ax.plot(*shift, marker="o", markersize=2.0, color=INK, zorder=4)
+    arrow(ax, shift, 1.02 * up, INK)
+    ax.text(0.12, 0.94, r"$+\mathbf{u}$", va="center")
+    ax.text(0.12, -0.91, r"$-\mathbf{u}$", va="center")
+    ax.set(xlim=(-1.05, 1.05), ylim=(-1.07, 1.09))
 
 
-def draw_side_normals(ax):
-    ax.add_patch(Circle((0, 0), 0.91, fill=False, edgecolor="#c3cacc", lw=0.7))
-    for offset, colour, style in [(0, BLUE, "-"), (60, RED, "--")]:
-        for angle in (0, 120, 240):
-            tip = 0.91 * direction(angle + offset)
-            ax.annotate("", tip, (0, 0), arrowprops={
-                "arrowstyle": "-|>", "lw": 1.2, "color": colour,
-                "linestyle": style, "mutation_scale": 9,
-                "shrinkA": 0, "shrinkB": 0,
-            })
-    # Mark the turn from the first blue normal to its rotated position.
-    radius = 0.47
-    ax.add_patch(Arc((0, 0), 2 * radius, 2 * radius, theta1=0, theta2=59,
-                     color=INK, lw=0.8, zorder=4))
-    ax.annotate("", radius * direction(60), radius * direction(55),
-                arrowprops={"arrowstyle": "-|>", "lw": 0.65, "color": INK,
-                            "mutation_scale": 6, "shrinkA": 0, "shrinkB": 0})
-    ax.text(0.64, 0.30, r"$60^\circ$", ha="center", va="center")
-    ax.plot(0, 0, "o", ms=2.5, color=INK)
+def draw_end_view(ax, corners):
+    ax.set(xlim=(-1.47, 1.49), ylim=(-1.40, 1.44))
+    turn = np.deg2rad(60)
+    rotation = np.array([[np.cos(turn), -np.sin(turn)], [np.sin(turn), np.cos(turn)]])
+    for vertices, edge, dashed in ((corners, "#77a5b9", False),
+                                   (corners @ rotation.T, "#d39282", True)):
+        ax.add_patch(Polygon(vertices, closed=True, fill=False, edgecolor=edge,
+                             linestyle=(0, (3, 1.5)) if dashed else "-", linewidth=0.68))
+    for vertices, colour, dashed in ((corners, BLUE, False), (corners @ rotation.T, RED, True)):
+        for i in range(3):
+            midpoint = (vertices[i] + vertices[(i + 1) % 3]) / 2
+            outward = midpoint / np.linalg.norm(midpoint)
+            arrow(ax, midpoint, 1.25 * outward, colour, open_tip=dashed, dashed=dashed)
+
+    ax.plot(0, 0, ".", color=INK, markersize=2)
+    radius = 0.98
+    ax.add_patch(Arc((0, 0), 2 * radius, 2 * radius, theta1=3, theta2=52, color=INK, lw=0.7))
+    end = radius * direction(56)
+    tangent = direction(146)
+    base = end - 0.115 * tangent
+    wing = 0.048 * direction(56)
+    ax.add_patch(Polygon([end, base + wing, base - wing], color=INK, linewidth=0.25))
+    ax.text(*(1.32 * direction(27)), r"$60^\circ$", ha="center", va="center")
+    ax.text(-0.70, 1.23, "Before", color=BLUE, ha="center", va="bottom")
+    ax.text(0.65, 1.23, "After", color=RED, ha="center", va="bottom")
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Draw the prism and its three side normals.")
+    parser = argparse.ArgumentParser(description="Draw an equilateral prism and its outward normals.")
     parser.add_argument("--output", type=Path,
                         default=Path(__file__).resolve().parents[1] / "figures" / "quadrupole_axis.pdf")
     args = parser.parse_args()
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 8,
-                         "mathtext.fontset": "dejavusans", "pdf.fonttype": 42})
-    fig, axes = plt.subplots(1, 2, figsize=(3.38, 1.84))
-    fig.subplots_adjust(left=0.02, right=0.98, top=0.87, bottom=0.16, wspace=0.15)
-    for ax, title in zip(axes, ("(a)  End normals", "(b)  Side normals")):
+    plt.rcParams.update({"font.family": "serif", "font.serif": ["STIXGeneral", "DejaVu Serif"],
+                         "font.size": 8.2, "mathtext.fontset": "stix", "pdf.fonttype": 42})
+    fig = plt.figure(figsize=(3.15, 1.50))
+    prism = fig.add_axes([0.015, 0.07, 0.42, 0.88])
+    end = fig.add_axes([0.455, 0.06, 0.53, 0.88])
+    corners = np.array([direction(angle) for angle in (60, 180, 300)])
+    draw_prism(prism, corners)
+    draw_end_view(end, corners)
+    for ax in (prism, end):
         ax.set_aspect("equal")
-        ax.set_xlim(-1.14, 1.14)
-        ax.set_ylim(-1.02, 1.05)
         ax.set_axis_off()
-        ax.set_title(title, fontsize=8.2, pad=0.8)
-    draw_prism(axes[0])
-    draw_side_normals(axes[1])
-    handles = [Line2D([], [], color=BLUE, lw=1.4, label="Before turn"),
-               Line2D([], [], color=RED, lw=1.4, linestyle="--", label="After turn")]
-    fig.legend(handles=handles, loc="lower right", bbox_to_anchor=(0.99, 0.005),
-               ncol=2, frameon=False, handlelength=1.5, handletextpad=0.5,
-               columnspacing=1.1, fontsize=7.5)
     fig.savefig(args.output, metadata={"CreationDate": None, "ModDate": None})
     plt.close(fig)
 
