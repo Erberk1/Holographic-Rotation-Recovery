@@ -130,7 +130,7 @@ def plot_information(rows, directory, formats=("pdf", "png")):
     handles, labels = loss.get_legend_handles_labels()
     loss.legend(handles[::-1], labels[::-1], loc="upper left", borderaxespad=0.15,
                 handlelength=1.8, handletextpad=0.4, labelspacing=0.26)
-    loss.set_ylabel("Loss (nats)")
+    loss.set_ylabel("Information loss $D_L$")
     curves = (("rigorous_upper_bound", "Upper bound", RED, "--"),
               ("D_nats", "$L(D_L-r_L)$", BLUE, "-"),
               ("rigorous_lower_bound", "Lower bound", GREEN, ":"))
@@ -139,7 +139,7 @@ def plot_information(rows, directory, formats=("pdf", "png")):
         remainder.plot(band, difference, color=color, linestyle=linestyle, linewidth=1.35)
         remainder.annotate(label, (band[-1], difference[-1]), xytext=(3, 0),
                            textcoords="offset points", ha="left", va="center", color=color)
-    remainder.set_ylabel("$L(D_L-r_L)$ (nats)")
+    remainder.set_ylabel("Scaled difference $L(D_L-r_L)$")
     remainder.set_ylim(-0.56, 0.84)
     remainder.set_yticks([-0.5, 0, 0.5])
     for axis in (loss, remainder):
