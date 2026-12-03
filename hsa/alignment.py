@@ -78,15 +78,23 @@ def hsa_align(reference, observation, moment_ref, moment_obs):
     gauge_obs = axis_frame(frame_obs[:, -1])
     a = rotate_coefficients(reference, gauge_ref)
     b = rotate_coefficients(observation, gauge_obs)
+    degree = len(a) - 1
+    orders = np.arange(-degree, degree + 1)
     best = AlignmentResult(np.eye(3), np.inf)
-    # A principal axis has two possible directions.
-    for branch in (np.eye(3), rotation_y(np.pi)):
-        tilted = rotate_coefficients(a, branch)
+    for sign, branch in enumerate((np.eye(3), rotation_y(np.pi))):
+        tilted = a
+        if sign:
+            # At a half-turn, order m takes order -m with sign (-1)^(ell+m).
+            tilted = [band[::-1].copy() for band in a]
+            for band in tilted:
+                band[1::2] *= -1
         alpha = matched_azimuth(_cross_spectrum(tilted, b))
-        relative = rotation_z(alpha) @ branch
-        fitted = rotate_coefficients(tilted, rotation_z(alpha))
+        # An axial turn only multiplies order m by its phase.
+        phase = np.exp(-1j * alpha * orders)
+        fitted = [band * phase[degree-ell:degree+ell+1] for ell, band in enumerate(tilted)]
         cost = coefficient_cost(fitted, b)
         if cost < best.cost:
+            relative = rotation_z(alpha) @ branch
             best = AlignmentResult(gauge_obs.T @ relative @ gauge_ref, cost)
     return best
 

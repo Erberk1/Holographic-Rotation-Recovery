@@ -6,7 +6,7 @@ def unit_directions(normals):
     normals = np.asarray(normals, dtype=float)
     if normals.ndim != 2 or normals.shape[1] != 3 or len(normals) == 0:
         raise ValueError("Directions must be a nonempty N by 3 array.")
-    lengths = np.linalg.norm(normals, axis=1)
+    lengths = np.sqrt(np.einsum("ij,ij->i", normals, normals))
     if not np.all(np.isfinite(normals)) or np.any(lengths <= 0):
         raise ValueError("Directions must be finite and nonzero.")
     return normals / lengths[:, None]
@@ -25,6 +25,8 @@ def normalized_weights(count, weights=None):
 
 def second_moment(normals, weights=None):
     normals = unit_directions(normals)
+    if weights is None:
+        return (normals.T @ normals) / len(normals)
     weights = normalized_weights(len(normals), weights)
     # Keep the origin fixed; these are directions on a sphere.
     return normals.T @ (weights[:, None] * normals)

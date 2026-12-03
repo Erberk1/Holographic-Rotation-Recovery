@@ -32,34 +32,34 @@ def generators(ell):
 
 @lru_cache(maxsize=None)
 def _y_basis(ell):
-    values, vectors = np.linalg.eigh(generators(ell)[1])
-    values.setflags(write=False)
+    _, vectors = np.linalg.eigh(generators(ell)[1])
+    inverse = np.ascontiguousarray(vectors.conj().T)
     vectors.setflags(write=False)
-    return values, vectors
+    inverse.setflags(write=False)
+    return vectors, inverse
 
 
 def wigner_d(ell, beta):
-    values, vectors = _y_basis(ell)
-    return (vectors * np.exp(-1j * beta * values)) @ vectors.conj().T
-
-
-def _rotate_y(band, beta):
-    ell = (len(band) - 1) // 2
-    values, vectors = _y_basis(ell)
-    # Apply the rotation without forming a dense rotation matrix.
-    return vectors @ (np.exp(-1j * beta * values) * (vectors.conj().T @ band))
+    vectors, inverse = _y_basis(ell)
+    orders = np.arange(-ell, ell + 1)
+    return (vectors * np.exp(-1j * beta * orders)) @ inverse
 
 
 def rotate_coefficients(coefficients, rotation):
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", UserWarning)
-        alpha, beta, gamma = Rotation.from_matrix(rotation).as_euler("ZYZ")
+        angles = Rotation.from_matrix(rotation).as_euler("ZYZ")
+    bandlimit = len(coefficients) - 1
+    orders = np.arange(-bandlimit, bandlimit + 1)
+    # The y generator has the same integer eigenvalues as the z generator.
+    phase_alpha, phase_beta, phase_gamma = np.exp(-1j * angles[:, None] * orders)
     rotated = []
-    # Band ell stores orders m=-ell,...,ell.
     for ell, band in enumerate(coefficients):
-        m = np.arange(-ell, ell + 1)
-        tilted = _rotate_y(np.exp(-1j * m * gamma) * band, beta)
-        rotated.append(np.exp(-1j * m * alpha) * tilted)
+        section = slice(bandlimit - ell, bandlimit + ell + 1)
+        vectors, inverse = _y_basis(ell)
+        in_y_basis = inverse @ (phase_gamma[section] * band)
+        tilted = vectors @ (phase_beta[section] * in_y_basis)
+        rotated.append(phase_alpha[section] * tilted)
     return rotated
 
 
@@ -75,15 +75,16 @@ def normals_to_histogram(normals, n_theta, n_phi, weights=None):
     p = phi * n_phi / (2 * np.pi)
     ti, pi = np.floor(t).astype(int), np.floor(p).astype(int)
     tf, pf = t - ti, p - pi
-    histogram = np.zeros((n_theta, n_phi))
-    for dt, wt in ((0, 1 - tf), (1, tf)):
-        for dp, wp in ((0, 1 - pf), (1, pf)):
-            np.add.at(
-                histogram,
-                (np.minimum(ti + dt, n_theta - 1), (pi + dp) % n_phi),
-                weights * wt * wp,
-            )
-    return histogram
+    cells = n_theta * n_phi
+    histogram = np.zeros(cells)
+    left = pi % n_phi
+    right = (pi + 1) % n_phi
+    for row, row_weight in ((ti, 1 - tf), (np.minimum(ti + 1, n_theta - 1), tf)):
+        base = row * n_phi
+        mass = weights * row_weight
+        histogram += np.bincount(base + left, mass * (1 - pf), minlength=cells)
+        histogram += np.bincount(base + right, mass * pf, minlength=cells)
+    return histogram.reshape(n_theta, n_phi)
 
 
 @lru_cache(maxsize=64)
@@ -91,8 +92,8 @@ def _theta_basis(bandlimit, n_theta):
     theta = (np.arange(n_theta) + 0.5) * np.pi / n_theta
     values = []
     for ell in range(bandlimit + 1):
-        m = np.arange(-ell, ell + 1)
-        band = sph_harm_y(ell, m[:, None], theta[None, :], 0.0).conj()
+        m = np.arange(ell + 1)
+        band = np.ascontiguousarray(sph_harm_y(ell, m[:, None], theta[None, :], 0.0).real)
         band.setflags(write=False)
         values.append(band)
     return tuple(values)
@@ -106,11 +107,14 @@ def normals_to_coefficients(normals, bandlimit, n_theta=None, n_phi=None, weight
         raise ValueError("The azimuth grid must contain more than twice the band limit.")
     histogram = normals_to_histogram(normals, n_theta, n_phi, weights)
     # Histogram entries are probability masses; no area factor is needed here.
-    fourier = np.fft.fft(histogram, axis=1)
+    fourier = np.ascontiguousarray(np.fft.rfft(histogram, axis=1)[:, :bandlimit + 1].T)
     coefficients = []
+    signs = (-1.0)**np.arange(1, bandlimit + 1)
     for ell, basis in enumerate(_theta_basis(bandlimit, n_theta)):
-        m = np.arange(-ell, ell + 1)
-        coefficients.append(np.sum(basis * fourier[:, m % n_phi].T, axis=1))
+        positive = np.einsum("mt,mt->m", basis, fourier[:ell + 1])
+        # These coefficients come from real directions with real weights.
+        negative = (signs[:ell] * positive[1:].conj())[::-1]
+        coefficients.append(np.concatenate((negative, positive)))
     return coefficients
 
 
