@@ -148,22 +148,22 @@ def timed(function, *args, **kwargs):
     return result, time.perf_counter() - started
 
 
-def run_method(method, ref, obs, truth, plans):
+def run_method(method, ref, obs, truth, plans, degree=DEGREE):
     from hsa import hsa_align, moment_align, normals_to_coefficients, refine_rotation
     from hsa import rotation_error, second_moment, spectral_cost
     from experiments.joint_comparators import soft_align
 
     harmonic_seconds = moment_seconds = 0.0
     if method != "rings":
-        a, t1 = timed(normals_to_coefficients, ref, DEGREE)
-        b, t2 = timed(normals_to_coefficients, obs, DEGREE)
+        a, t1 = timed(normals_to_coefficients, ref, degree)
+        b, t2 = timed(normals_to_coefficients, obs, degree)
         harmonic_seconds = t1 + t2
     if method in ("hsa", "moment", "rings"):
         mr, t1 = timed(second_moment, ref)
         mo, t2 = timed(second_moment, obs)
         moment_seconds = t1 + t2
     if method == "rings":
-        raw, solver_time = timed(rings_align, ref, obs, mr, mo, DEGREE)
+        raw, solver_time = timed(rings_align, ref, obs, mr, mo, degree)
     elif method in ("soft", "soft2"):
         raw, solver_time = timed(soft_align, a, b, plans[method])
     else:
@@ -171,8 +171,8 @@ def run_method(method, ref, obs, truth, plans):
         raw, solver_time = timed(algorithm, a, b, mr, mo)
     raw_time = harmonic_seconds + moment_seconds + solver_time
     if method == "rings":
-        a, t1 = timed(normals_to_coefficients, ref, DEGREE)
-        b, t2 = timed(normals_to_coefficients, obs, DEGREE)
+        a, t1 = timed(normals_to_coefficients, ref, degree)
+        b, t2 = timed(normals_to_coefficients, obs, degree)
         harmonic_seconds = t1 + t2
     refined, refine_time = timed(refine_rotation, a, b, raw.rotation, max_iter=30, tolerance=1e-9)
     rows = []

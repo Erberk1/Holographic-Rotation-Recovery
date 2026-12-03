@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-EXTRA_STUDIES = ("partial-visibility", "rotation-bound", "paired-headline")
+EXTRA_STUDIES = ("partial-visibility", "rotation-bound", "paired-headline", "branch-failures", "degree48-comparison")
 
 
 def run(*arguments):
@@ -66,7 +66,7 @@ def run_experiments(output, mesh):
     render_results(output)
 
 
-def run_additional_study(action, output):
+def run_additional_study(action, output, strict_inputs=False):
     results = output / "results"
     if action == "partial-visibility":
         run("-m", "experiments.partial_visibility", "--mesh", ROOT / "data/bunny.ply",
@@ -76,6 +76,11 @@ def run_additional_study(action, output):
     elif action == "paired-headline":
         run("-m", "experiments.paired_headline", "run", "--output", results,
             "--inputs", output / "inputs")
+    elif action == "branch-failures":
+        run("-m", "experiments.branch_failures", "all", "--output", results)
+    elif action == "degree48-comparison":
+        flags = ["--strict-inputs"] if strict_inputs else []
+        run("-m", "experiments.degree48_comparison", "--output", results, *flags)
 
 
 def main():
@@ -90,13 +95,17 @@ def main():
     parser.add_argument("action", choices=("run", "plot", "joint", "joint-resolution", "plot-joint") + EXTRA_STUDIES)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--baseline", type=Path, help="completed joint run for the doubled-grid comparison")
+    parser.add_argument("--strict-inputs", action="store_true",
+                        help="require the original input byte hash for degree48-comparison")
     args = parser.parse_args()
+    if args.strict_inputs and args.action != "degree48-comparison":
+        parser.error("--strict-inputs applies to degree48-comparison")
     output = args.output.resolve()
     if args.action in EXTRA_STUDIES:
         if args.action == "partial-visibility":
             verify_mesh()
         output.mkdir(parents=True, exist_ok=False)
-        run_additional_study(args.action, output)
+        run_additional_study(args.action, output, args.strict_inputs)
         return
     if args.action in {"run", "joint", "joint-resolution"} and output.exists():
         raise FileExistsError("Choose a new output directory to preserve previous results.")

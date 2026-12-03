@@ -10,7 +10,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.lines import Line2D
-from matplotlib.ticker import FuncFormatter, NullLocator
+from matplotlib.ticker import FuncFormatter, LogLocator, NullLocator
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -92,45 +92,29 @@ def resolution_figure(rows, directory, formats=("pdf", "png")):
 
 @plt.rc_context(STYLE)
 def scaling_figure(rows, directory, formats=FORMATS):
-    fig, (time, counts) = plt.subplots(1, 2, figsize=(6.10, 2.04))
-    fig.subplots_adjust(left=0.10, right=0.98, bottom=0.21, top=0.87, wspace=0.36)
-    bunny = [r for r in rows if r["dataset"] == "bunny"]
-    for method in reversed(METHODS):
-        group = sorted((r for r in bunny if r["method"] == method and r["stage"] == "refined"),
-                       key=lambda r: r["bandlimit"])
-        time.plot([r["bandlimit"] for r in group], [1000 * r["median_warm_query_seconds"] for r in group],
-                  **method_style(method))
-    time.set_title("Time per new observation", pad=4)
-    time.set_xlabel("Bandwidth $L$")
-    time.set_ylabel("Median time (ms)")
-    time.set_yscale("log")
-    time.set_yticks([10, 30, 100, 300, 1000])
-    time.yaxis.set_major_formatter(FuncFormatter(lambda value, _: f"{value:g}"))
-    time.yaxis.set_minor_locator(NullLocator())
-    time.set_ylim(9, 2400)
-    time.set_xticks([8, 16, 24, 32, 48])
-    time.set_xlim(6, 50)
-    horizontal_grid(time)
-
-    # The method symbols also identify the timing curves on the left.
-    highest = max(r["bandlimit"] for r in bunny)
-    counts.set_title(rf"Within $5^\circ$ at $L={highest:g}$", pad=4)
-    counts.set(xlim=(0, 1), ylim=(0, 1))
-    counts.axis("off")
-    counts.text(0.64, 0.84, "Before", ha="center")
-    counts.text(0.90, 0.84, "After", ha="center")
-    counts.plot([0.03, 0.99], [0.76, 0.76], color="#9a9a9a", linewidth=0.5)
-    for index, (method, (label, _, _, _)) in enumerate(METHODS.items()):
-        y = 0.62 - 0.23 * index
-        counts.plot([0.065], [y], linestyle="none", **method_style(method))
-        counts.text(0.13, y, label, va="center")
-        for x, stage in ((0.64, "raw"), (0.90, "refined")):
-            result = next(r for r in bunny if (r["method"], r["stage"], r["bandlimit"])
-                          == (method, stage, highest))
-            count = int(result["successes_below_5_degrees"])
-            total = int(result["trials"])
-            counts.text(x, y, f"{count}/{total}", va="center", ha="center")
-    save(fig, directory, "scaling", formats)
+    figure, axis = plt.subplots(figsize=(3.16, 2.03))
+    figure.subplots_adjust(left=0.183, right=0.973, bottom=0.225, top=0.965)
+    bunny = [row for row in rows if row["dataset"] == "bunny" and row["stage"] == "refined"]
+    labels = {"hsa": "HSA", "moment": "Moment frame", "grid": "Seminaive grid"}
+    lines = {"hsa": "-", "moment": "--", "grid": "-."}
+    for method in METHODS:
+        selected = sorted((row for row in bunny if row["method"] == method),
+                          key=lambda row: row["bandlimit"])
+        degrees = [row["bandlimit"] for row in selected]
+        times = [1000 * row["median_warm_query_seconds"] for row in selected]
+        axis.plot(degrees, times, label=labels[method], linestyle=lines[method],
+                  zorder=4 if method == "hsa" else 3, **method_style(method))
+    axis.set_xlabel("Bandwidth $L$")
+    axis.set_ylabel("Time per observation (ms)")
+    axis.set_yscale("log")
+    axis.yaxis.set_major_locator(LogLocator(base=10, subs=(1, 3)))
+    axis.yaxis.set_major_formatter(FuncFormatter(lambda value, _: f"{value:g}"))
+    axis.yaxis.set_minor_locator(NullLocator())
+    axis.set_xticks(sorted({row["bandlimit"] for row in bunny}))
+    axis.margins(x=0.047, y=0.085)
+    horizontal_grid(axis)
+    axis.legend(loc="upper left", handlelength=2, labelspacing=0.24, borderaxespad=0.22)
+    save(figure, directory, "scaling", formats)
 
 
 @plt.rc_context(STYLE)
