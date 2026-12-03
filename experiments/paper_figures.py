@@ -142,13 +142,13 @@ def plot_information(rows, directory, formats=("pdf", "png")):
     loss.plot(band, values["half_log_L_over_4"], "--", color=GREEN,
               label=r"$\frac{1}{2}\log(L/4)$", linewidth=1.25)
     loss.plot(band, values["D_nats"], linestyle="none", marker="o", markersize=3.3,
-              markeredgewidth=0.65, markerfacecolor="none", color=BLUE, label="Exact loss")
+              markeredgewidth=0.65, markerfacecolor="none", color=BLUE, label="Mean loss $D_L$")
     handles, labels = loss.get_legend_handles_labels()
     loss.legend(handles[::-1], labels[::-1], loc="upper left", borderaxespad=0.15,
                 handlelength=1.8, handletextpad=0.4, labelspacing=0.26)
     loss.set_ylabel("Loss (nats)")
     curves = (("rigorous_upper_bound", "Upper bound", RED, "--"),
-              ("D_nats", "Exact", BLUE, "-"),
+              ("D_nats", "$L(D_L-r_L)$", BLUE, "-"),
               ("rigorous_lower_bound", "Lower bound", GREEN, ":"))
     for field, label, color, linestyle in curves:
         difference = band * (values[field] - values["half_log_mean_ratio"])
