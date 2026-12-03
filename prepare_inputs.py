@@ -2,6 +2,7 @@ import argparse
 import hashlib
 import io
 import json
+import ssl
 import tarfile
 import urllib.request
 from pathlib import Path
@@ -24,7 +25,11 @@ SPMC_SHA256 = "6d851abc8c0adce3df2135eca8a4d219a87359fdfe967b669fd03847ca85c1b4"
 
 
 def download(url):
-    with urllib.request.urlopen(url, timeout=120) as response:
+    context = ssl.create_default_context()
+    system_roots = Path("/etc/ssl/cert.pem")
+    if not context.get_ca_certs() and system_roots.is_file():
+        context.load_verify_locations(cafile=str(system_roots))
+    with urllib.request.urlopen(url, timeout=120, context=context) as response:
         return response.read()
 
 

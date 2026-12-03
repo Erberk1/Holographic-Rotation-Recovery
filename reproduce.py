@@ -1,7 +1,7 @@
 import os
 
 # Use one numerical thread for the reported timing comparisons.
-for name in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS", "NUMBA_NUM_THREADS"):
+for name in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS", "NUMBA_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"):
     os.environ[name] = "1"
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 os.environ.setdefault("MPLCONFIGDIR", "/tmp/hsa-matplotlib")
@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
+EXTRA_STUDIES = ("partial-visibility", "rotation-bound", "paired-headline")
 
 
 def run(*arguments):
@@ -65,19 +66,38 @@ def run_experiments(output, mesh):
     render_results(output)
 
 
+def run_additional_study(action, output):
+    results = output / "results"
+    if action == "partial-visibility":
+        run("-m", "experiments.partial_visibility", "--mesh", ROOT / "data/bunny.ply",
+            "--output", results, "--figure", output / "figures/PartialVisibility.pdf")
+    elif action == "rotation-bound":
+        run("-m", "experiments.rotation_bound", "--output-root", output)
+    elif action == "paired-headline":
+        run("-m", "experiments.paired_headline", "run", "--output", results,
+            "--inputs", output / "inputs")
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Reproduce the numerical experiments in Estimating 3-D Rotation with Two Circular Correlations.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="Python 3.10: requirements.txt. Joint comparisons: Python 3.12 and requirements-joint.txt. "
-               "Run prepare_inputs.py first; add --comparators for the joint study. "
-               "Original figure exports require pdflatex, newtxtext and newtxmath. "
-               "Settings and seeds are in experiments/*protocol.json. Full runs can take several hours.")
-    parser.add_argument("action", choices=("run", "plot", "joint", "joint-resolution", "plot-joint"))
+        epilog="Use Python 3.10 and requirements.txt for run, plot, partial-visibility and rotation-bound. "
+               "The other actions use Python 3.12 and requirements-joint.txt. For the bunny, first run "
+               "python prepare_inputs.py. For joint, add --comparators. Original figure exports require "
+               "pdflatex, newtxtext and newtxmath. Individual studies write OUTPUT/results and, for "
+               "figures, OUTPUT/figures. paired-headline also stores about 1.2 GB in OUTPUT/inputs.")
+    parser.add_argument("action", choices=("run", "plot", "joint", "joint-resolution", "plot-joint") + EXTRA_STUDIES)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--baseline", type=Path, help="completed joint run for the doubled-grid comparison")
     args = parser.parse_args()
     output = args.output.resolve()
+    if args.action in EXTRA_STUDIES:
+        if args.action == "partial-visibility":
+            verify_mesh()
+        output.mkdir(parents=True, exist_ok=False)
+        run_additional_study(args.action, output)
+        return
     if args.action in {"run", "joint", "joint-resolution"} and output.exists():
         raise FileExistsError("Choose a new output directory to preserve previous results.")
     if args.action in {"run", "plot"}:
