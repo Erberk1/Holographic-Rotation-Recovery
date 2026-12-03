@@ -12,6 +12,7 @@ from scipy.sparse.csgraph import connected_components, dijkstra
 from scipy.spatial.transform import Rotation
 from threadpoolctl import threadpool_limits
 
+from experiments.paper_figures import STYLE, horizontal_grid, method_style
 from experiments.sampling import read_triangle_mesh
 from experiments.statistics import save_csv, wilson_interval
 from hsa import hsa_align, moment_align, normals_to_coefficients, refine_rotation, second_moment
@@ -147,27 +148,35 @@ def paired_comparison(rows):
     return paired
 
 
+@plt.rc_context(STYLE)
 def draw_figure(summary, path):
-    with plt.rc_context({"font.family":"serif", "font.size":9, "pdf.fonttype":42}):
-        fig, ax = plt.subplots(figsize=(3.42, 2.13))
-        for name, color, shape, shift in (("HSA", "#17678d", "o", -.25),
-                                           ("Moment frame", "#a95123", "s", .25)):
-            rows = [r for r in summary if r["method"] == name and r["stage"] == "refined"]
-            success = 100 * np.array([r["success"] for r in rows])
-            low = 100 * np.array([r["wilson_low"] for r in rows])
-            high = 100 * np.array([r["wilson_high"] for r in rows])
-            ax.errorbar(LOSS + shift, success, yerr=np.maximum(0, [success-low, high-success]),
-                        color=color, marker=shape, capsize=2, linewidth=1.2, markersize=3.4,
-                        linestyle="-" if name == "HSA" else "--", label=name)
-        ax.set(xlabel="Surface area removed from observation (%)",
-               ylabel="Within 5° (%)", xticks=LOSS, yticks=[0,25,50,75,100],
-               xlim=(-1.5,26.5), ylim=(-3,105))
-        ax.spines[["top", "right"]].set_visible(False)
-        ax.grid(axis="y", alpha=.2, linewidth=.5)
-        ax.legend(loc="lower left", frameon=False, fontsize=8)
-        fig.tight_layout(pad=.4)
-        fig.savefig(path, metadata={"CreationDate":None, "ModDate":None})
-        plt.close(fig)
+    fig, axis = plt.subplots(figsize=(3.25, 2.13))
+    fig.subplots_adjust(left=0.165, right=0.84, bottom=0.23, top=0.95)
+    limits = []
+    for name, method, shift in (("HSA", "hsa", -0.28), ("Moment frame", "moment", 0.28)):
+        rows = sorted((r for r in summary if r["method"] == name and r["stage"] == "refined"),
+                      key=lambda row: row["loss_pct"])
+        removed = np.array([r["loss_pct"] for r in rows])
+        success = 100 * np.array([r["success"] for r in rows])
+        low = 100 * np.array([r["wilson_low"] for r in rows])
+        high = 100 * np.array([r["wilson_high"] for r in rows])
+        limits.extend(low)
+        # Shift the markers slightly to show both intervals at full coverage.
+        style = method_style(method)
+        axis.errorbar(removed + shift, success, yerr=np.maximum(0, [success-low, high-success]),
+                      capsize=2, elinewidth=0.9, linestyle="-" if method == "hsa" else "--",
+                      **style, label=name)
+        axis.annotate(f"{success[-1]:.0f}%", (removed[-1]+shift, success[-1]),
+                      xytext=(5, 0), textcoords="offset points", va="center",
+                      color=style["color"], fontsize=8)
+    bottom = max(0, 10 * np.floor((min(limits) - 2) / 10))
+    axis.set(xlabel="Surface area removed (%)", ylabel=r"Rotations within $5^\circ$ (%)",
+             xticks=LOSS, yticks=np.arange(bottom, 101, 10),
+             xlim=(-1.5, LOSS[-1] + 1), ylim=(bottom, 104))
+    horizontal_grid(axis)
+    axis.legend(loc="lower left", handlelength=2.1, borderaxespad=0.28, labelspacing=0.25)
+    fig.savefig(path, metadata={"CreationDate": None, "ModDate": None})
+    plt.close(fig)
 
 
 def main():

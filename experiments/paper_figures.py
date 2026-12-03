@@ -62,48 +62,57 @@ def horizontal_grid(axis):
 
 @plt.rc_context(STYLE)
 def resolution_figure(rows, directory, formats=("pdf", "png")):
-    fig, axes = plt.subplots(1, 2, figsize=(6.10, 2.04), sharey=True)
-    fig.subplots_adjust(left=0.088, right=0.98, bottom=0.21, top=0.76, wspace=0.15)
-    offsets = {"hsa": -0.18, "moment": 0, "grid": 0.18}
+    fig, axes = plt.subplots(1, 2, figsize=(6.1, 2.04), sharey=True)
+    fig.subplots_adjust(left=0.105, right=0.975, bottom=0.225, top=0.74, wspace=0.13)
+    # Separate the three intervals measured at the same transverse strength.
+    offsets = {"hsa": 0.22, "moment": 0, "grid": -0.22}
     for axis, count in zip(axes, (8000, 64000)):
         for method, offset in offsets.items():
             group = method_rows(rows, count, method)
-            strength = [r["transverse_strength"] for r in group]
-            positions = np.arange(len(strength))
-            rate = 100 * np.array([r["success_rate"] for r in group])
-            lower = 100 * np.array([r["reference_bootstrap_low"] for r in group])
-            upper = 100 * np.array([r["reference_bootstrap_high"] for r in group])
-            axis.errorbar(positions + offset, rate, yerr=[rate - lower, upper - rate],
-                          linestyle="none", capsize=2.2, elinewidth=1, **method_style(method))
-        axis.set_xticks(positions, labels=[f"{b:.2f}" if b else "0" for b in strength])
-        axis.set_xlim(-0.46, len(strength) - 0.54)
-        axis.set_xlabel("Transverse strength $b$")
-        axis.set_title(f"{count:,} normals per scan", pad=3)
-        axis.set_ylim(-5, 106)
-        axis.set_yticks([0, 25, 50, 75, 100])
-        horizontal_grid(axis)
-    axes[0].set_ylabel(r"Rotations within $5^\circ$ (%)")
-    keys = [Line2D([], [], label=values[0], linestyle="none", **method_style(method))
-            for method, values in METHODS.items()]
-    fig.legend(handles=keys, loc="upper center", bbox_to_anchor=(0.53, 1.01),
-               ncol=3, handlelength=1, columnspacing=2.4, handletextpad=0.4)
+            strength = [row["transverse_strength"] for row in group]
+            position = -np.arange(len(group))
+            rate = 100 * np.array([row["success_rate"] for row in group])
+            lower = 100 * np.array([row["reference_bootstrap_low"] for row in group])
+            upper = 100 * np.array([row["reference_bootstrap_high"] for row in group])
+            axis.errorbar(rate, position + offset, xerr=[rate - lower, upper - rate],
+                          linestyle="none", capsize=1.8, elinewidth=0.95,
+                          **method_style(method))
+        axis.set_yticks(position, [f"{value:.2f}" if value else "0" for value in strength])
+        axis.set_ylim(position[-1] - 0.5, 0.5)
+        axis.set_xlim(-4, 104)
+        axis.set_xticks([0, 25, 50, 75, 100])
+        axis.set_xlabel(r"Rotations within $5^\circ$ (%)")
+        axis.set_title(f"{count:,} normals per scan", loc="left", pad=4)
+        axis.grid(axis="x", color="#dedede", linewidth=0.4)
+        axis.set_axisbelow(True)
+    axes[0].set_ylabel("Transverse strength $b$")
+    handles = [Line2D([], [], label=values[0], linestyle="none", **method_style(method))
+               for method, values in METHODS.items()]
+    fig.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.53, 1.005),
+               ncol=3, handlelength=1, columnspacing=2, handletextpad=0.35)
     save(fig, directory, "resolution", formats)
 
 
 @plt.rc_context(STYLE)
 def scaling_figure(rows, directory, formats=FORMATS):
-    figure, axis = plt.subplots(figsize=(3.16, 2.03))
-    figure.subplots_adjust(left=0.183, right=0.973, bottom=0.225, top=0.965)
+    fig, axis = plt.subplots(figsize=(3.22, 2.04))
+    fig.subplots_adjust(left=0.17, right=0.75, bottom=0.23, top=0.96)
     bunny = [row for row in rows if row["dataset"] == "bunny" and row["stage"] == "refined"]
     labels = {"hsa": "HSA", "moment": "Moment frame", "grid": "Seminaive grid"}
     lines = {"hsa": "-", "moment": "--", "grid": "-."}
+    label_offset = {"hsa": 5, "moment": -7, "grid": 0}
     for method in METHODS:
         selected = sorted((row for row in bunny if row["method"] == method),
                           key=lambda row: row["bandlimit"])
         degrees = [row["bandlimit"] for row in selected]
         times = [1000 * row["median_warm_query_seconds"] for row in selected]
-        axis.plot(degrees, times, label=labels[method], linestyle=lines[method],
-                  zorder=4 if method == "hsa" else 3, **method_style(method))
+        axis.plot(degrees, times, linestyle=lines[method], **method_style(method))
+        color = METHODS[method][1]
+        axis.annotate(labels[method], (degrees[-1], times[-1]),
+                      xytext=(6, label_offset[method]), textcoords="offset points",
+                      ha="left", va="center", color=color, fontsize=8,
+                      arrowprops=dict(arrowstyle="-", color=color, linewidth=0.55,
+                                      shrinkA=1.5, shrinkB=2.5))
     axis.set_xlabel("Bandwidth $L$")
     axis.set_ylabel("Time per observation (ms)")
     axis.set_yscale("log")
@@ -111,42 +120,44 @@ def scaling_figure(rows, directory, formats=FORMATS):
     axis.yaxis.set_major_formatter(FuncFormatter(lambda value, _: f"{value:g}"))
     axis.yaxis.set_minor_locator(NullLocator())
     axis.set_xticks(sorted({row["bandlimit"] for row in bunny}))
-    axis.margins(x=0.047, y=0.085)
+    axis.margins(x=0.04, y=0.10)
     horizontal_grid(axis)
-    axis.legend(loc="upper left", handlelength=2, labelspacing=0.24, borderaxespad=0.22)
-    save(figure, directory, "scaling", formats)
+    save(fig, directory, "scaling", formats)
 
 
 @plt.rc_context(STYLE)
 def plot_information(rows, directory, formats=("pdf", "png")):
     values = {key: np.array([r[key] for r in rows]) for key in rows[0]}
     band = values["L"]
-    fig, (loss, remainder) = plt.subplots(1, 2, figsize=(6.10, 1.89))
-    fig.subplots_adjust(left=0.080, right=0.854, bottom=0.23, top=0.90, wspace=0.39)
-    loss.plot(band, values["half_log_L_over_4"], "--", color=GREEN,
-              label=r"$\frac{1}{2}\log(L/4)$", linewidth=1.25)
-    loss.plot(band, values["D_nats"], linestyle="none", marker="o", markersize=3.3,
-              markeredgewidth=0.65, markerfacecolor="none", color=BLUE, label="Mean loss $D_L$")
-    handles, labels = loss.get_legend_handles_labels()
-    loss.legend(handles[::-1], labels[::-1], loc="upper left", borderaxespad=0.15,
-                handlelength=1.8, handletextpad=0.4, labelspacing=0.26)
-    loss.set_ylabel("Information loss $D_L$")
-    curves = (("rigorous_upper_bound", "Upper bound", RED, "--"),
-              ("D_nats", "$L(D_L-r_L)$", BLUE, "-"),
-              ("rigorous_lower_bound", "Lower bound", GREEN, ":"))
-    for field, label, color, linestyle in curves:
-        difference = band * (values[field] - values["half_log_mean_ratio"])
-        remainder.plot(band, difference, color=color, linestyle=linestyle, linewidth=1.35)
-        remainder.annotate(label, (band[-1], difference[-1]), xytext=(3, 0),
-                           textcoords="offset points", ha="left", va="center", color=color)
-    remainder.set_ylabel("Scaled difference $L(D_L-r_L)$")
-    remainder.set_ylim(-0.56, 0.84)
-    remainder.set_yticks([-0.5, 0, 0.5])
-    for axis in (loss, remainder):
+    fig, (loss, difference) = plt.subplots(1, 2, figsize=(6.1, 1.94))
+    fig.subplots_adjust(left=0.084, right=0.87, bottom=0.235, top=0.845, wspace=0.43)
+    loss.set_title("(a) Mean loss", loc="left", pad=4)
+    difference.set_title("(b) Scaled difference", loc="left", pad=4)
+    loss.plot(band, values["D_nats"], color=BLUE, linewidth=1.35,
+              marker="o", markevery=list(range(0, len(band), 4)), markersize=3,
+              label="$D_L$")
+    loss.plot(band, values["half_log_L_over_4"], "--", color="#42484b",
+              label=r"$\frac{1}{2}\log(L/4)$", linewidth=1.1)
+    loss.legend(loc="upper left", handlelength=1.9, borderaxespad=0.18,
+                handletextpad=0.45, labelspacing=0.18)
+    loss.set_ylabel("Information loss")
+    curves = (("rigorous_upper_bound", "Upper bound", "#4b5458", "--"),
+              ("D_nats", "Difference", BLUE, "-"),
+              ("rigorous_lower_bound", "Lower bound", "#4b5458", ":"))
+    for field, label, color, line in curves:
+        scaled = band * (values[field] - values["half_log_mean_ratio"])
+        difference.plot(band, scaled, color=color, linestyle=line,
+                        linewidth=1.4 if field == "D_nats" else 1.05)
+        difference.annotate(label, (band[-1], scaled[-1]), xytext=(4, 0),
+                            textcoords="offset points", va="center", color=color, fontsize=8)
+    difference.set_ylabel("$L(D_L-r_L)$")
+    difference.set_ylim(-0.57, 0.84)
+    difference.set_yticks([-0.5, 0, 0.5])
+    for axis in (loss, difference):
         ticks = [v for v in (1, 4, 16, 64, 256, 1024) if v <= band.max()]
         axis.set_xscale("log", base=2)
         axis.set_xticks(ticks, labels=[str(v) for v in ticks])
-        axis.set_xlim(1, band.max())
+        axis.set_xlim(0.94, band.max() * 1.055)
         axis.set_xlabel("Bandwidth $L$")
         horizontal_grid(axis)
     save(fig, directory, "information", formats)
@@ -155,36 +166,50 @@ def plot_information(rows, directory, formats=("pdf", "png")):
 @plt.rc_context(STYLE)
 def alignment_figure(archive, directory, formats=FORMATS):
     from hsa.geometry import rotation_error
+    from matplotlib.colors import to_rgb
 
     with np.load(archive) as data:
         indices = data["display_indices"]
         samples = [data[key][indices] for key in ("reference_points", "observation_points", "aligned_points")]
         before = rotation_error(np.eye(3), data["true_rotation"])
         after = rotation_error(data["estimated_rotation"], data["true_rotation"])
-    # All three views use the same orthographic camera, center and scale.
-    azim, elev = np.deg2rad([-68, 12])
+
+    # Use one orthographic camera and one drawing scale for all three views.
+    azim, elev = np.deg2rad([-35, 14])
     camera = np.array([np.cos(elev) * np.sin(azim), np.sin(elev), np.cos(elev) * np.cos(azim)])
     right = np.cross([0, 1, 0], camera)
     right /= np.linalg.norm(right)
-    projection = np.column_stack([right, np.cross(camera, right)])
-    reference, observed, aligned = [points @ projection for points in samples]
-    all_points = np.vstack((reference, observed, aligned))
-    lo, hi = all_points.min(axis=0), all_points.max(axis=0)
-    pad = 0.04 * (hi - lo).max()
-    fig, axes = plt.subplots(1, 3, figsize=(6.00, 1.94))
-    fig.subplots_adjust(left=0.01, right=0.99, bottom=0.11, top=0.87, wspace=0.05)
-    titles = ("(a) Reference", rf"(b) Rotated by {before:.1f}$^\circ$", rf"(c) Aligned, {after:.2f}$^\circ$ error")
-    for axis, other, title in zip(axes, (None, observed, aligned), titles):
-        axis.scatter(*reference.T, c=BLUE, marker="o", s=1.4, alpha=0.76, linewidths=0)
-        if other is not None:
-            axis.scatter(*other.T, c=RED, marker="+", s=3, alpha=0.77, linewidths=0.43)
-        axis.set(xlim=(lo[0] - pad, hi[0] + pad), ylim=(lo[1] - pad, hi[1] + pad), aspect="equal")
+    frame = np.column_stack((right, np.cross(camera, right), camera))
+    views = [points @ frame for points in samples]
+    low, high = np.vstack(views).min(axis=0), np.vstack(views).max(axis=0)
+    pad = 0.045 * max(high[:2] - low[:2])
+
+    fig, axes = plt.subplots(1, 3, figsize=(5.28, 1.87))
+    fig.subplots_adjust(left=0.01, right=0.99, bottom=0.14, top=0.845, wspace=0.045)
+    titles = ("(a)  Reference", rf"(b)  Turned by {before:.1f}$^\circ$",
+              rf"(c)  Aligned, {after:.2f}$^\circ$ error")
+    for axis, overlay, title in zip(axes, (None, views[1], views[2]), titles):
+        layers = [(views[0], BLUE, "o", 1.75, 0)]
+        if overlay is not None:
+            layers.append((overlay, RED, "+", 4.1, 0.47))
+        for points, color, marker, size, width in layers:
+            # Darker points are closer to the camera.
+            points = points[np.argsort(points[:, 2])]
+            depth = (points[:, 2] - low[2]) / (high[2] - low[2])
+            ink = 0.37 + 0.63 * depth
+            colors = 1 - ink[:, None] * (1 - np.array(to_rgb(color)))
+            axis.scatter(*points[:, :2].T, marker=marker, s=size, linewidths=width, c=colors)
+        axis.set(xlim=(low[0] - pad, high[0] + pad), ylim=(low[1] - pad, high[1] + pad), aspect="equal")
         axis.set_axis_off()
-        axis.set_title(title, pad=2)
-    handles = [Line2D([], [], color=c, label=name, marker=m, linestyle="none", markersize=s)
-               for name, c, m, s in (("Reference", BLUE, "o", 3.4), ("Observation", RED, "+", 5.5))]
-    fig.legend(handles=handles, loc="lower center", bbox_to_anchor=(0.5, -0.012),
-               ncol=2, handlelength=1, columnspacing=1.6)
+        axis.set_title(title, fontsize=9.4, pad=3)
+
+    handles = [
+        Line2D([], [], color=BLUE, marker="o", linestyle="none", markersize=3.0, label="Reference"),
+        Line2D([], [], color=RED, marker="+", linestyle="none", markersize=5.1, label="Observation"),
+    ]
+    fig.legend(handles=handles, loc="lower center", bbox_to_anchor=(0.5, 0), ncol=2,
+               fontsize=8.6, handlelength=0.7, handletextpad=0.4, columnspacing=1.6,
+               borderaxespad=0.1)
     save(fig, directory, "alignment_demo", formats)
 
 

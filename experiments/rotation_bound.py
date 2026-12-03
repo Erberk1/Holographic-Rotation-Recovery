@@ -19,6 +19,7 @@ from scipy.spatial.transform import Rotation
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from experiments.paper_figures import BLUE, STYLE, horizontal_grid
 from experiments.sampling import angular_density
 from hsa.alignment import hsa_align
 from hsa.harmonics import direct_coefficients, rotate_coefficients
@@ -114,23 +115,25 @@ def summarize(rows, gram, rng):
             np.count_nonzero(squared_errors > (np.pi / 2)**2))
 
 
+@plt.rc_context(STYLE)
 def draw_curve(summary, path):
-    plt.rcParams.update({"font.family": "serif", "font.serif": ["STIXGeneral", "DejaVu Serif"],
-                         "mathtext.fontset": "stix", "font.size": 8, "pdf.fonttype": 42})
-    fig, ax = plt.subplots(figsize=(3.15, 2.13))
-    fig.subplots_adjust(left=0.18, right=0.972, bottom=0.24, top=0.95)
-    x, _, bound, observed, lower, upper = np.asarray(summary).T[:6]
-    ax.plot(x * 1e3, bound, color="#343434", lw=1.05, label="Local bound")
-    ax.errorbar(x * 1e3, observed, yerr=[observed - lower, upper - observed],
-                fmt="o", ms=4, mfc="white", mew=0.8, capsize=2, elinewidth=0.8,
-                color="#006B9D", label="Refined estimate")
-    ax.set(xscale="log", yscale="log", xlabel=r"Coefficient noise $\sigma_R$  ($10^{-3}$)",
-           ylabel="RMS rotation error (rad)")
-    ax.set_xticks(x * 1e3, [f"{value:g}" for value in x * 1e3])
-    ax.xaxis.set_minor_locator(plt.NullLocator())
-    ax.tick_params(direction="out", length=3)
-    ax.spines[["right", "top"]].set_visible(False)
-    ax.legend(loc="upper left", frameon=False, handlelength=1.7)
+    fig, axis = plt.subplots(figsize=(3.25, 2.13))
+    fig.subplots_adjust(left=0.175, right=0.965, bottom=0.235, top=0.96)
+    noise, _, bound, observed, lower, upper = np.asarray(summary).T[:6]
+    display_noise = noise * 1000
+    axis.plot(display_noise, bound, "--", color="#3c4448", lw=1.25, label="Local bound")
+    axis.errorbar(display_noise, observed, yerr=[observed - lower, upper - observed],
+                  linestyle="none", marker="o", markersize=3.8, markerfacecolor="white",
+                  markeredgewidth=0.95, capsize=2.3, elinewidth=0.95, color=BLUE,
+                  label="Refined estimate")
+    axis.set(xscale="log", yscale="log", xlabel=r"Coefficient noise $\sigma_R$ ($\times 10^{-3}$)",
+             ylabel="RMS rotation error (rad)")
+    axis.set_xticks(display_noise, [f"{value:g}" for value in display_noise])
+    axis.xaxis.set_minor_locator(plt.NullLocator())
+    axis.yaxis.set_minor_locator(plt.NullLocator())
+    axis.margins(x=0.055, y=0.10)
+    horizontal_grid(axis)
+    axis.legend(loc="upper left", borderaxespad=0.35, labelspacing=0.28, handlelength=1.9)
     fig.savefig(path, metadata={"CreationDate": None, "ModDate": None})
     plt.close(fig)
 
